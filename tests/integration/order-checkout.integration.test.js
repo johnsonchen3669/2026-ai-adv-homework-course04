@@ -249,6 +249,73 @@ describe('Order checkout integration flow', () => {
     expect(detailResponse.body.data.items).toHaveLength(1);
   });
 
+  it('applies a coupon before shipping, persists it and charges the discounted total through ECPay', async () => {
+    // Subtotal 1,600 - 100 = 1,500, so the base fee is waived but the surcharges are not
+    const product = createProduct({ price: 1600, stock: 5 });
+    const member = await registerMember('coupon-member@example.com');
+    await addProductToCart(member.token, product.id, 1);
+
+    const response = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({ ...ORDER_PAYLOAD, couponCode: 'flower100' });
+
+    const amounts = { subtotal: 1600, discount: 100, coupon_code: 'FLOWER100', shipping_fee: 450, total_amount: 1950 };
+    expectEnvelope(response, 201);
+    expect(response.body.data).toMatchObject(amounts);
+
+    const orderId = response.body.data.id;
+    expect(db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId)).toMatchObject(amounts);
+
+    const auth = { Authorization: `Bearer ${member.token}` };
+    const detail = await request(app).get(`/api/orders/${orderId}`).set(auth);
+    expect(detail.body.data).toMatchObject(amounts);
+    const list = await request(app).get('/api/orders').set(auth);
+    expect(list.body.data.orders[0]).toMatchObject(amounts);
+
+    const paymentPage = await request(app).get(`/ecpay/payment/${orderId}`);
+    expect(parseHiddenInputs(paymentPage.text).TotalAmount).toBe('1950');
+  });
+
+  it('records no coupon when couponCode is omitted', async () => {
+    const { order } = await createPendingOrder(primaryProduct, 'no-coupon@example.com');
+
+    expect(order).toMatchObject({ subtotal: 1400, discount: 0, coupon_code: null, shipping_fee: 510, total_amount: 1910 });
+    expect(db.prepare('SELECT discount, coupon_code FROM orders WHERE id = ?').get(order.id))
+      .toEqual({ discount: 0, coupon_code: null });
+  });
+
+  it('rejects unusable coupons without touching orders, stock or cart', async () => {
+    const cheapProduct = createProduct({ price: 799, stock: 5 });
+    const member = await registerMember('rejected-coupon@example.com');
+    await addProductToCart(member.token, cheapProduct.id, 1);
+
+    const cases = [
+      ['NOT-A-COUPON', 'INVALID_COUPON'],
+      ['SUMMER50', 'INVALID_COUPON'],
+      ['FLOWER100', 'INVALID_COUPON'],
+      [123, 'VALIDATION_ERROR'],
+      [['SPRING10'], 'VALIDATION_ERROR'],
+      [{ code: 'SPRING10' }, 'VALIDATION_ERROR']
+    ];
+
+    for (const [couponCode, error] of cases) {
+      const response = await request(app)
+        .post('/api/orders')
+        .set('Authorization', `Bearer ${member.token}`)
+        .send({ ...ORDER_PAYLOAD, couponCode });
+
+      expectEnvelope(response, 400);
+      expect(response.body.data).toBeNull();
+      expect(response.body.error).toBe(error);
+    }
+
+    expect(db.prepare('SELECT COUNT(*) AS count FROM orders').get().count).toBe(0);
+    expect(db.prepare('SELECT stock FROM products WHERE id = ?').get(cheapProduct.id).stock).toBe(5);
+    expect(db.prepare('SELECT quantity FROM cart_items WHERE user_id = ?').all(member.user.id))
+      .toEqual([{ quantity: 1 }]);
+  });
+
   it('does not create an order or deduct stock when current stock is insufficient', async () => {
     const member = await registerMember('insufficient-stock@example.com');
     await addProductToCart(member.token, primaryProduct.id, 3);
