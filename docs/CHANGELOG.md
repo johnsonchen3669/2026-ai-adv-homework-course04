@@ -11,6 +11,11 @@
 - `scripts/generate-postman.js` 產生結果固定，同一份 OpenAPI 重跑不再出現亂數差異
 
 ### Fixed
+- 商品小計剛好 1,500 元時免基本運費，與規格及結帳頁一致
+- `GET /api/orders/:id` 查詢限定本人訂單，他人訂單回 404
+- `PATCH /api/cart/:itemId` 驗證 quantity 為正整數，不再接受小數，0、負數與空值改回 400
+- 綠界付款查詢回應缺少 CheckMacValue 時視為驗章失敗，訂單維持 pending
+- 補上以上問題的迴歸測試，並強化後台訂單狀態篩選測試；審查報告見 `docs/ai-review.md`
 - 修正 macOS 上 Vitest 測試隨機失敗（401、200 或逾時）：supertest 自開的臨時伺服器綁在 `::`、卻連到 `127.0.0.1`，可能連到同埠的其他程式。新增 `tests/setup/testServer.js` 先在 `127.0.0.1` 開好伺服器，Unit、Integration 與驗收測試皆改用它
 
 ## [1.2.0] - 2026-10-06

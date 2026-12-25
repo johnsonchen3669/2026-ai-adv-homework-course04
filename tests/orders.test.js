@@ -129,6 +129,28 @@ describe('Orders API', () => {
     expect(Array.isArray(res.body.data.items)).toBe(true);
   });
 
+  it("should return 404 for another member's order", async () => {
+    const { token: otherToken } = await registerUser();
+    const asOther = (req) => req.set('Authorization', `Bearer ${otherToken}`);
+
+    const responses = [
+      await asOther(request(app).get(`/api/orders/${orderId}`)),
+      await asOther(request(app).patch(`/api/orders/${orderId}/pay`)).send({ action: 'success' }),
+      await asOther(request(app).post(`/api/orders/${orderId}/check-payment`)),
+    ];
+
+    for (const res of responses) {
+      expect(res.status).toBe(404);
+      expect(res.body).toHaveProperty('data', null);
+      expect(res.body).toHaveProperty('error', 'NOT_FOUND');
+    }
+
+    const ownRes = await request(app)
+      .get(`/api/orders/${orderId}`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(ownRes.body.data).toHaveProperty('status', 'pending');
+  });
+
   it('should return 404 for non-existent order', async () => {
     const res = await request(app)
       .get('/api/orders/non-existent-order-id')

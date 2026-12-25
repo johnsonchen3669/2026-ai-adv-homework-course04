@@ -55,6 +55,47 @@ describe('Cart API', () => {
     expect(res.body.data).toHaveProperty('quantity', 3);
   });
 
+  it.each([
+    [0], [-1], [1.5], [null], [''], ['abc'], [true], [[2]]
+  ])('should reject invalid quantity %j on update', async (quantity) => {
+    const res = await request(app)
+      .patch(`/api/cart/${cartItemId}`)
+      .set('X-Session-Id', sessionId)
+      .send({ quantity });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('data', null);
+    expect(res.body).toHaveProperty('error', 'VALIDATION_ERROR');
+
+    const cartRes = await request(app)
+      .get('/api/cart')
+      .set('X-Session-Id', sessionId);
+    expect(cartRes.body.data.items[0]).toHaveProperty('quantity', 3);
+  });
+
+  it('should allow updating quantity up to stock but not beyond', async () => {
+    const productRes = await request(app).get(`/api/products/${productId}`);
+    const { stock } = productRes.body.data;
+    const update = (quantity) => request(app)
+      .patch(`/api/cart/${cartItemId}`)
+      .set('X-Session-Id', sessionId)
+      .send({ quantity });
+
+    const atStock = await update(stock);
+    expect(atStock.status).toBe(200);
+    expect(atStock.body.data).toHaveProperty('quantity', stock);
+
+    const overStock = await update(stock + 1);
+    expect(overStock.status).toBe(400);
+    expect(overStock.body).toHaveProperty('data', null);
+    expect(overStock.body).toHaveProperty('error', 'STOCK_INSUFFICIENT');
+
+    const cartRes = await request(app)
+      .get('/api/cart')
+      .set('X-Session-Id', sessionId);
+    expect(cartRes.body.data.items[0]).toHaveProperty('quantity', stock);
+  });
+
   it('should remove cart item (guest mode)', async () => {
     const res = await request(app)
       .delete(`/api/cart/${cartItemId}`)
