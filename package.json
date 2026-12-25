@@ -33,5 +33,11 @@
     "swagger-jsdoc": "^6.3.0",
     "tailwindcss": "^4.2.2",
     "vitest": "^2.1.9"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.8.0": true,
+    "bcrypt@6.0.0": true,
+    "esbuild@0.21.5": true,
+    "@parcel/watcher@2.5.6": true
   }
 }
