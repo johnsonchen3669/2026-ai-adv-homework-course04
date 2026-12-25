@@ -9,6 +9,7 @@
 - 訂單新增 `discount`、`coupon_code` 快照欄位，既有資料庫啟動時自動補上；訂單 API 一併回傳，前後台訂單詳情有折扣時顯示折扣金額
 
 ### Changed
+- `GET /api/orders` 支援 `status`、`page`、`limit`（#3），預設每頁 10 筆、最多 50 筆，回應新增 `pagination`；參數不合法回 400。訂單列表頁改為讀取所有分頁，仍顯示全部訂單
 - 免運門檻改以折扣後的商品小計判斷，`total_amount = subtotal - discount + shipping_fee`
 - 抽出 `src/services/orderService.js`（訂單查詢、序列化與建單 transaction）與 `src/services/paymentService.js`（QueryTradeInfo 結果判斷與付款狀態更新）
 - 新增 `src/utils/validators.js` 統一路由輸入驗證；Shipping 模組改以規則表描述，單元測試改為 table-driven
