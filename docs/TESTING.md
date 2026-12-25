@@ -135,6 +135,7 @@ Integration Test 中有兩層防護：
 
 | 檔案 | 範圍 |
 |------|------|
+| `tests/coupon.test.js` | Coupon 純函式：折扣、門檻、上限、四捨五入與不可使用的優惠碼 |
 | `tests/shipping.test.js` | Shipping 純函式、門檻與附加費 |
 | `tests/auth.test.js` | 註冊、登入、重複 Email、個人資料、非字串欄位、JSON 格式錯誤 |
 | `tests/products.test.js` | 商品列表、分頁、詳情與 404 |
@@ -157,6 +158,7 @@ Integration Test 中有兩層防護：
 | DB 持久化 | orders、order_items、收件/配送快照正確 |
 | 金額 | 小計 1,400、運費 510、總額 1,910 |
 | 庫存/購物車 | 庫存 10 → 8，建單後購物車清空 |
+| 優惠碼 | 折扣後判斷免運、DB 快照、綠界 TotalAmount；不可使用時訂單/庫存/購物車不變 |
 | 庫存不足 | 400 / `STOCK_INSUFFICIENT`，無訂單、無扣庫存、購物車保留 |
 | transaction 回滾 | 臨時 SQLite trigger 使第二筆品項寫入失敗，驗證訂單/品項/庫存/購物車全數回滾 |
 | ECPay AIO 表單 | staging action、MerchantTradeNo、TotalAmount、ItemName、URL 與 CheckMacValue |

@@ -4,7 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+- 結帳優惠碼（#1）：新增 `src/utils/coupon.js`，`POST /api/orders` 可傳入 `couponCode`，支援 `FLOWER100`、`SPRING10`；`SUMMER50` 已失效
+- 訂單新增 `discount`、`coupon_code` 快照欄位，既有資料庫啟動時自動補上；訂單 API 一併回傳，前後台訂單詳情有折扣時顯示折扣金額
+
 ### Changed
+- 免運門檻改以折扣後的商品小計判斷，`total_amount = subtotal - discount + shipping_fee`
 - 抽出 `src/services/orderService.js`（訂單查詢、序列化與建單 transaction）與 `src/services/paymentService.js`（QueryTradeInfo 結果判斷與付款狀態更新）
 - 新增 `src/utils/validators.js` 統一路由輸入驗證；Shipping 模組改以規則表描述，單元測試改為 table-driven
 - `postman_collection.json` 不進版控（列入 `.gitignore`），需要時以 `npm run postman` 產生；路由變更後只需以 `npm run openapi` 同步 `openapi.json`。`docs/TESTING.md` 補上產生與匯入步驟
